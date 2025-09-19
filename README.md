@@ -16,6 +16,10 @@ El sistema procesa imágenes o video de contenedores y devuelve:
 * **Confidence score** del código detectado (YOLO char o EasyOCR).
 * **Video anotado** guardado en la carpeta `videos/` con prefijo `label_`.
 
+<p align="center">
+  <img src="images/Docs/container_example_label.jpg" alt="Container Example Label" height="250"/>
+</p>
+
 ---
 
 ## ⚙️ Flujo de procesamiento
@@ -42,6 +46,11 @@ El sistema procesa imágenes o video de contenedores y devuelve:
    * Se aplica OCR al crop o a la reconstrucción de caracteres.
    * Se obtiene texto + confidence por bloque detectado.
    * Se calcula el **confidence promedio** para el código detectado.
+
+   <p align="center">
+      <img src="images/Docs/vertical_to_horizontal.jpg" alt="Container Example Crops Label" height="350"/>
+   </p>
+
 
 5. **Validación ISO 6346**
 
@@ -72,17 +81,30 @@ El sistema procesa imágenes o video de contenedores y devuelve:
 
 ```mermaid
 flowchart TD
-    A[Video de contenedor] --> B[Frame actual]
-    B --> C[YOLO ID Detection / tracking]
-    C -->|Crop de región| D[YOLO Char Detection]
-    D -->|Chars detectados| E[Reconstrucción de texto]
-    E --> F[EasyOCR en crop o reconstrucción]
-    
-    D --> G[Texto YOLO Char]
-    F --> H[Texto EasyOCR]
-    
-    G --> I[Validación ISO 6346 + Check Digit]
-    H --> I[Validación ISO 6346 + Check Digit]
+    A[Video stream de entrada de Camiones] --> B[Frame individual]
+    B --> C[YOLO ID Detection + Tracker]
+    C -->|Crop de región de interés del container| D{Tipo de crop?}
+
+   %% Rama horizontal
+    D -->|Horizontal| H0[Crop Horizontal]
+    H0 --> H1[YOLO Characters Detection]
+    H0 --> H2[EasyOCR en crop horizontal]
+    H1 --> H3[Texto YOLO Char]
+    H2 --> H4[Texto EasyOCR]
+
+    %% Rama vertical
+    D -->|Vertical| V0[Crop Vertical]
+    V0 --> V1[YOLO Characters Detection]
+    V1 --> V2[Reconstrucción de texto en horizontal]
+    V2 --> V3[EasyOCR en crop reconstruido]
+    V1 --> V4[Texto YOLO Char]
+    V3 --> V5[Texto EasyOCR]
+
+    %% Validación (fusión de ramas)
+    H3 --> I[Validación ISO 6346 + Check Digit]
+    H4 --> I
+    V4 --> I
+    V5 --> I
 
     I --> J{Código válido?}
     J -->|Sí| K[Seleccionar por mayor confidence]
@@ -104,54 +126,9 @@ flowchart TD
 
 ---
 
-## 🚀 Deployment
 
-¡Claro! Esto es clave si buscas **tiempo real con YOLO + EasyOCR**, los modelos originales de PyTorch o TensorFlow no siempre están optimizados al máximo para inferencia.
+## Video de ejemplo
 
----
+[![Demo del Video](images/Docs/0919.gif)](https://www.youtube.com/watch?v=rty7IgW4ovA)
 
-## **1️⃣ ¿Qué son TensorRT y ONNX?**
-
-* **ONNX (Open Neural Network Exchange)**:
-
-  * Es un **formato universal de modelo** que permite exportar modelos de PyTorch, TensorFlow, etc., a un estándar que otros runtimes pueden usar.
-  * Permite **interoperabilidad**: un modelo entrenado en PyTorch puede ejecutarse en motores optimizados para GPU sin depender de PyTorch.
-
-* **TensorRT (NVIDIA)**:
-
-  * Es un **runtime optimizado para GPUs NVIDIA** diseñado para inferencia.
-  * Convierte tu modelo ONNX (o directamente desde frameworks soportados) a una **representación altamente optimizada para GPU**, aplicando varias técnicas para acelerar inferencia.
-
----
-
-## **2️⃣ Ventajas principales**
-
-| Ventaja                             | Explicación                                                                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Reducción de latencia**           | TensorRT optimiza operaciones, fusiona capas, reduce transferencias de memoria y usa kernels CUDA eficientes. Esto puede **multiplicar por 2-10x la velocidad** de inferencia. |
-| **Uso eficiente de GPU**            | TensorRT optimiza memoria, reduce uso de VRAM y permite batch pequeño (incluso 1) sin desperdiciar recursos.                                                                   |
-| **Compatibilidad multi-plataforma** | ONNX permite que tu modelo corra en distintas librerías o runtimes optimizados, no solo PyTorch.                                                                               |
-| **Inferencia en FP16 o INT8**       | TensorRT puede convertir pesos y cálculos de FP32 a **FP16 o INT8**, reduciendo memoria y aumentando velocidad, con mínima pérdida de precisión.                               |
-| **Pipeline más estable**            | Una vez convertido, el modelo se ejecuta como un motor independiente, evitando overhead de Python o PyTorch durante inferencia.                                                |
-
----
-
-## **3️⃣ Cómo impacta en tu pipeline YOLO + EasyOCR**
-
-* **YOLO**:
-
-  * Al convertir a TensorRT, la detección de contenedores puede pasar de **10-15 fps a 50-60 fps** en GPUs modernas, dependiendo del tamaño del modelo.
-  * Esto es crítico si necesitas detectar contenedores en **video en tiempo real**.
-
-* **EasyOCR**:
-
-  * También se puede exportar a ONNX y usar motores acelerados, aunque OCR suele ser más limitado por operaciones de texto y preprocesamiento.
-  * Aun así, usar ONNX puede ahorrar overhead de Python y acelerar la parte de inferencia de la red de reconocimiento.
-
-* **Pipeline combinado**:
-
-  * La GPU puede manejar detección y OCR de manera más fluida, reduciendo el cuello de botella.
-  * Menor uso de CPU = más recursos para lógica de negocio y escritura en base de datos.
-
----
-
+👉 Mira el video aquí: [YouTube](https://www.youtube.com/watch?v=rty7IgW4ovA)
